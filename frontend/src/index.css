@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+/* ─── Custom Properties ─────────────────────────────────────────────────────── */
+:root {
+  --bg:          #0a0a0f;
+  --bg2:         #12121a;
+  --bg3:         #1a1a26;
+  --surface:     rgba(255,255,255,0.04);
+  --surface-h:   rgba(255,255,255,0.08);
+  --border:      rgba(255,255,255,0.08);
+  --border-h:    rgba(255,255,255,0.16);
+
+  --text:        #94a3b8;
+  --text-h:      #f1f5f9;
+  --text-muted:  #475569;
+
+  --accent:      #6366f1;         /* indigo */
+  --accent-2:    #8b5cf6;         /* violet */
+  --accent-g:    linear-gradient(135deg,#6366f1,#8b5cf6);
+  --green:       #22c55e;
+  --red:         #ef4444;
+  --amber:       #f59e0b;
+
+  --radius-sm:   8px;
+  --radius:      14px;
+  --radius-lg:   20px;
+  --radius-xl:   28px;
+
+  --shadow-sm:   0 2px 8px rgba(0,0,0,.35);
+  --shadow:      0 8px 32px rgba(0,0,0,.55);
+  --shadow-glow: 0 0 40px rgba(99,102,241,.25);
+
+  --sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Reset ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── Typography ─────────────────────────────────────────────────────────────── */
+h1, h2, h3 { color: var(--text-h); font-weight: 700; margin: 0; }
+
+/* ─── Scrollbar ──────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border-h); border-radius: 99px; }
+
+/* ─── Glass Card ─────────────────────────────────────────────────────────────── */
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.glass:hover { border-color: var(--border-h); }
+
+/* ─── Gradient Text ──────────────────────────────────────────────────────────── */
+.grad-text {
+  background: var(--accent-g);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ─── Buttons ────────────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s ease;
+  border: none;
+  outline: none;
+  user-select: none;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+.btn-primary {
+  background: var(--accent-g);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(99,102,241,.4);
+}
+.btn-primary:hover:not(:disabled) { box-shadow: 0 6px 28px rgba(99,102,241,.55); filter: brightness(1.08); }
+
+.btn-green {
+  background: linear-gradient(135deg,#16a34a,#22c55e);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(34,197,94,.35);
+}
+.btn-green:hover:not(:disabled) { box-shadow: 0 6px 28px rgba(34,197,94,.5); filter: brightness(1.08); }
+
+.btn-red {
+  background: linear-gradient(135deg,#b91c1c,#ef4444);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(239,68,68,.35);
+}
+.btn-red:hover:not(:disabled) { box-shadow: 0 6px 28px rgba(239,68,68,.5); filter: brightness(1.08); }
+
+.btn-ghost {
+  background: var(--surface);
+  color: var(--text-h);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover:not(:disabled) { background: var(--surface-h); border-color: var(--border-h); }
+
+/* ─── Score Ring ─────────────────────────────────────────────────────────────── */
+.score-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.score-ring svg { transform: rotate(-90deg); }
+.score-ring .ring-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ─── Pulse Animation ────────────────────────────────────────────────────────── */
+@keyframes pulse-ring {
+  0%   { transform: scale(1);   opacity: .7; }
+  70%  { transform: scale(1.4); opacity: 0;  }
+  100% { transform: scale(1.4); opacity: 0;  }
+}
+.pulse-ring::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: rgba(239,68,68,.4);
+  animation: pulse-ring 1.4s cubic-bezier(.4,0,.6,1) infinite;
+}
+
+/* ─── Mic Waveform ───────────────────────────────────────────────────────────── */
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.4); }
+  50%       { transform: scaleY(1);   }
+}
+.wave-bar { display: inline-block; width: 4px; border-radius: 99px; background: var(--green); }
+.wave-bar:nth-child(1) { animation: wave 0.9s ease-in-out infinite; }
+.wave-bar:nth-child(2) { animation: wave 0.9s ease-in-out infinite .15s; }
+.wave-bar:nth-child(3) { animation: wave 0.9s ease-in-out infinite .30s; }
+.wave-bar:nth-child(4) { animation: wave 0.9s ease-in-out infinite .15s; }
+.wave-bar:nth-child(5) { animation: wave 0.9s ease-in-out infinite; }
+
+/* ─── Upload dropzone ────────────────────────────────────────────────────────── */
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-lg);
+  transition: border-color .2s, background .2s;
+  cursor: pointer;
+}
+.dropzone:hover, .dropzone.drag-over {
+  border-color: var(--accent);
+  background: rgba(99,102,241,.05);
+}
+
+/* ─── Progress bar ───────────────────────────────────────────────────────────── */
+.progress-track {
+  height: 6px;
+  background: var(--bg3);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent-g);
+  transition: width .4s ease;
+}
+
+/* ─── Fade-in ────────────────────────────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+.fade-up { animation: fadeUp .4s ease both; }
+
+/* ─── Grid noise bg ──────────────────────────────────────────────────────────── */
+.noise-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 60% 40% at 70% 10%, rgba(99,102,241,.18) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 20% 80%, rgba(139,92,246,.14) 0%, transparent 60%);
+}

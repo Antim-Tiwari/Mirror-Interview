@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 
 .env
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+.qodo/
