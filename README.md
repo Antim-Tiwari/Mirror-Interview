@@ -19,6 +19,7 @@ This document provides a comprehensive analysis of the **Mirror Interview** code
 
 ## 2. FEATURE ANALYSIS
 
+- **User Authentication:** Supabase Auth integration (`AuthContext.jsx`, `pages/Auth.jsx`) with email/password sign-up, sign-in, and protected routes.
 - **Resume Upload & Parsing:** Users can upload a PDF resume, which the backend parses using `pdfjs-dist` to extract text and generate a summary.
 - **AI Question Generation:** Uses the Google Gemini API (gemini-3.8-flash) to generate dynamic, context-aware interview questions based on the job role and resume summary.
 - **Voice-Based Interviewing:** Integrates the browser's Web Speech API (`window.SpeechRecognition`) for continuous listening.
@@ -29,21 +30,24 @@ This document provides a comprehensive analysis of the **Mirror Interview** code
 - **Dynamic Follow-Up Questions:** The backend prompts the AI to generate the next question based on the previous answer's strengths or weaknesses.
 - **Strength & Weakness Analysis:** Identifies core competencies and knowledge gaps after each round, appending them to the interview memory.
 - **Final Feedback Generation:** Compiles the entire interview memory into a comprehensive final report detailing overall performance.
+- **Interview History & Profile:** Persists interviews, individual rounds, and final reports in Supabase PostgreSQL so users can review past sessions, inspect round-by-round feedback, reopen reports, or delete interviews on `/profile`.
 
 ---
 
 ## 3. COMPLETE USER WORKFLOW
 
-1. **Interview Configuration:** The user accesses the Home page, specifies the target Job Role, and optionally uploads a PDF resume.
-2. **Resume Processing:** The file is sent to `/api/resume/upload`, parsed, and summarized.
-3. **AI Question Generation:** The frontend calls `/api/interview/start`, sending the job role and resume summary. The AI generates the opening question.
-4. **Voice Answer Recording:** The user clicks "Start Answer." The Web Speech API begins listening and transcribing speech in real-time.
-5. **Silence Detection:** If the user stops speaking for 4 seconds, the recording stops automatically.
-6. **Answer Processing:** The transcribed text is submitted to `/api/interview/round` alongside the current interview "memory" (history, scores).
-7. **AI Evaluation:** The Gemini LLM evaluates the answer, assigning scores and identifying strengths/weaknesses.
-8. **Follow-up Question Generation:** In the same LLM call, the next dynamic question is generated.
-9. **Interview Loop:** Steps 4-8 repeat until the termination condition is met (managed via `shouldEndInterview` logic).
-10. **Feedback Report Generation:** Once completed, the frontend requests `/api/interview/final-report` and transitions to the Report page to display the results.
+1. **Authentication:** The user signs up or signs in at `/login` via Supabase Auth; protected routes guard `/`, `/interview`, `/report`, and `/profile`.
+2. **Interview Configuration:** The user accesses the Home page, specifies the target Job Role, and optionally uploads a PDF resume.
+3. **Resume Processing:** The file is sent to `/api/resume/upload` (with a Bearer JWT), parsed, and summarized.
+4. **AI Question Generation:** The frontend calls `/api/interview/start`, which creates an `in_progress` record in `interviews` and generates the opening question.
+5. **Voice Answer Recording:** The user clicks "Start Answer." The Web Speech API begins listening and transcribing speech in real-time.
+6. **Silence Detection:** If the user stops speaking for 4 seconds, the recording stops automatically.
+7. **Answer Processing:** The transcribed text is submitted to `/api/interview/round` alongside `interviewId`, `roundNumber`, and the current interview "memory" (history, scores).
+8. **AI Evaluation & Persistence:** The Gemini LLM evaluates the answer, assigns scores/strengths/weaknesses, and saves the round in `interview_rounds`.
+9. **Follow-up Question Generation:** In the same LLM call, the next dynamic question is generated.
+10. **Interview Loop:** Steps 5-9 repeat until the termination condition is met (managed via `shouldEndInterview` logic).
+11. **Feedback Report Generation:** Once completed, the frontend requests `/api/interview/final-report`, updates the `interviews` record to `completed` with the final report and average scores, and transitions to `/report`.
+12. **Profile & History:** Users can visit `/profile` to view summary stats, inspect past rounds, reopen full reports (`/report?id=...`), or delete sessions.
 
 ---
 
@@ -51,17 +55,18 @@ This document provides a comprehensive analysis of the **Mirror Interview** code
 
 **Frontend:**
 - **Framework:** React 19 (via Vite)
-- **State Management:** Redux Toolkit (`@reduxjs/toolkit`), React-Redux
+- **State Management:** Redux Toolkit (`@reduxjs/toolkit`), React-Redux, React Context (`AuthContext`)
+- **Authentication & API Client:** `@supabase/supabase-js`, Axios (`lib/api.js` with JWT interceptor)
 - **Routing:** React Router DOM
 - **Styling:** Tailwind CSS v4
 
 **Backend:**
 - **Framework:** Node.js with Express.js
-- **Middleware:** CORS, Express JSON parser, Multer (for file uploads)
+- **Middleware:** CORS, Express JSON parser, Multer (for file uploads), `requireAuth` (Supabase JWT verification)
 - **Utilities:** `pdfjs-dist` (for PDF parsing), `dotenv`
 
 **Database:**
-- **Database Technology:** None. (The architecture is currently stateless. Interview state is managed in the frontend via Redux and passed back to the backend in the `memory` object).
+- **Database Technology:** Supabase PostgreSQL (`@supabase/supabase-js`) with `interviews` and `interview_rounds` tables protected by Row Level Security (RLS) policies (`backend/supabase/schema.sql`).
 
 **AI Components:**
 - **LLM Provider:** Google Gemini API
@@ -74,14 +79,17 @@ This document provides a comprehensive analysis of the **Mirror Interview** code
 
 The frontend follows a feature-based architecture utilizing Redux Toolkit.
 
-- **Routing Architecture:** Standard SPA routing via React Router (`/`, `/interview`, `/report`).
+- **Routing Architecture:** Protected SPA routing via React Router (`/login`, `/`, `/interview`, `/report`, `/profile`).
 - **Component Hierarchy:** 
-  - `App.jsx` (Router setup)
+  - `App.jsx` (Router & `ProtectedRoute` setup)
+  - `context/AuthContext.jsx` (Supabase auth session state & `signIn` / `signUp` / `signOut`)
+  - `pages/Auth.jsx` (Sign In & Create Account)
   - `pages/Home.jsx` (Configuration & Upload)
   - `pages/Interview.jsx` (Core interview logic, Speech API integration)
-  - `pages/Report.jsx` (Final results display)
-- **State Management:** Handled by Redux. The `interviewSlice.js` manages global state: `resumeData`, `jobRole`, `transcript`, `isListening`, `interviewMemory` (scores, weaknesses, previous questions).
-- **Custom Hooks/Utils:** `silenceDetection.js` manages timers; `interviewFlow.js` manages termination logic.
+  - `pages/Report.jsx` (Final results display, supports `/report?id=...` hydration)
+  - `pages/Profile.jsx` (User profile stats & interview history)
+- **State Management:** Handled by Redux (`interviewSlice.js` manages `interviewId`, `resumeData`, `jobRole`, `transcript`, `isListening`, `interviewMemory`, and `finalReport`) and `AuthContext` for user session state.
+- **Lib & Utils:** `lib/supabase.js` (Supabase client), `lib/api.js` (authenticated Axios client), `silenceDetection.js` (timers), and `interviewFlow.js` (termination logic).
 
 ---
 
@@ -90,9 +98,13 @@ The frontend follows a feature-based architecture utilizing Redux Toolkit.
 The backend utilizes a Service Layer pattern to isolate business logic from route definitions.
 
 - **Entry Point:** `server.js` configures Express and mounts routes.
-- **Route Structure:** `/api/resume` and `/api/interview`.
-- **Controllers:** `resumeController.js` and `interviewController.js` handle request/response formatting and orchestrate services.
+- **Config & Middleware:**
+  - `config/supabase.js`: Initializes the Supabase client and creates per-request user-scoped clients for RLS.
+  - `middleware/authMiddleware.js`: `requireAuth` verifies Supabase Bearer tokens via `supabase.auth.getUser(token)` and attaches `req.user` and `req.supabase`.
+- **Route Structure:** `/api/resume` and `/api/interview` (protected by `requireAuth`, including AI flow endpoints `/start`, `/round`, `/final-report` and CRUD endpoints `/`, `/:id`).
+- **Controllers:** `resumeController.js` and `interviewController.js` handle HTTP request/response formatting and delegate logic to services.
 - **Services:**
+  - `interviewService.js`: Orchestrates AI interview sessions and handles Supabase PostgreSQL CRUD (`interviews` and `interview_rounds`).
   - `geminiService.js`: Wrapper for Axios calls to the Gemini API.
   - `promptService.js`: Contains structured system prompts for the LLM.
   - `finalReportService.js`: Generates the post-interview summary.
@@ -102,9 +114,9 @@ The backend utilizes a Service Layer pattern to isolate business logic from rout
 
 ## 7. AI INTERVIEW ENGINE ARCHITECTURE
 
-The AI pipeline is highly structured to enforce JSON output and statelessness:
+The AI pipeline is structured to enforce JSON output while persisting session state:
 
-1. **Context Retention Strategy:** Because the backend has no database, context is retained via the frontend Redux store. On every round, the frontend sends `memory` (previous questions, average scores, accumulated strengths/weaknesses).
+1. **Context Retention Strategy:** Active session context (`memory` — previous questions, average scores, accumulated strengths/weaknesses) is managed in Redux during the interview and persisted to Supabase PostgreSQL (`interviews` and `interview_rounds`) via `interviewService.js`.
 2. **Prompt Injection:** `promptService.js` injects `memory`, `resumeSummary`, and the `candidate Answer` into the system prompt.
 3. **Structured Output:** The LLM is strictly instructed to return ONLY JSON containing `technicalScore`, `communicationScore`, `strengths`, `weaknesses`, `feedback`, and `nextQuestion`.
 4. **Dynamic Question Selection:** The prompt instructs the LLM to adjust difficulty based on performance (e.g., "If candidate gives strong answers: Ask deeper implementation questions").
