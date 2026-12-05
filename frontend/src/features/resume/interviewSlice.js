@@ -2,6 +2,7 @@ import { createSlice } from '@reduxjs/toolkit';
 import { act } from 'react';
 
 const initialState = {
+    interviewId: null,
     resumeData: null,
     loading: false,
     error: null,
@@ -47,6 +48,9 @@ const interviewSlice = createSlice({
         setQuestion: (state, action) => {
             state.currentQuestion = action.payload;
         },
+        setInterviewId: (state, action) => {
+            state.interviewId = action.payload;
+        },
         uploadJobRole: (state, action) => {
             state.jobRole = action.payload;
         },
@@ -77,5 +81,5 @@ const interviewSlice = createSlice({
 })
 
 
-export const { uploadStart, uploadSuccess, uploadFailure, setQuestion, uploadJobRole, setTranscript, setListening, setProcessing, updateInterviewMemory, setEvaluation, setFinalReport, setShowFinalReport } = interviewSlice.actions;
+export const { uploadStart, uploadSuccess, uploadFailure, setQuestion, setInterviewId, uploadJobRole, setTranscript, setListening, setProcessing, updateInterviewMemory, setEvaluation, setFinalReport, setShowFinalReport } = interviewSlice.actions;
 export default interviewSlice.reducer;

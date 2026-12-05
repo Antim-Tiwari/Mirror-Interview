@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
-import axios from "axios";
+import api from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -62,6 +63,7 @@ function FeatureCard({ icon, title, desc }) {
 export default function Home() {
   const [resume, setResume] = useState(null);
   const [jobRole, setJobRole] = useState("");
+  const { user, signOut } = useAuth();
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -86,10 +88,7 @@ export default function Home() {
     formData.append("resume", resume);
     try {
       dispatch(uploadStart());
-      const res = await axios.post(
-        "http://localhost:5000/api/resume/upload",
-        formData
-      );
+      const res = await api.post("/api/resume/upload", formData);
       dispatch(uploadSuccess(res.data.summary));
       dispatch(uploadJobRole(jobRole));
     } catch {
@@ -133,17 +132,42 @@ export default function Home() {
             Mirror Interview
           </span>
         </div>
-        <div
-          style={{
-            fontSize: 13,
-            color: "var(--text-muted)",
-            padding: "5px 12px",
-            borderRadius: 99,
-            border: "1px solid var(--border)",
-            background: "var(--surface)",
-          }}
-        >
-          AI-Powered
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {user?.email && (
+            <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
+              {user.email}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate("/profile")}
+            style={{
+              fontSize: 13,
+              color: "var(--text-h)",
+              padding: "6px 12px",
+              borderRadius: 99,
+              border: "1px solid var(--border)",
+              background: "var(--surface)",
+              cursor: "pointer",
+            }}
+          >
+            Profile & History
+          </button>
+          <button
+            type="button"
+            onClick={signOut}
+            style={{
+              fontSize: 13,
+              color: "var(--text)",
+              padding: "6px 12px",
+              borderRadius: 99,
+              border: "1px solid var(--border)",
+              background: "transparent",
+              cursor: "pointer",
+            }}
+          >
+            Sign Out
+          </button>
         </div>
       </nav>
 

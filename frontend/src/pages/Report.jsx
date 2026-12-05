@@ -1,6 +1,14 @@
-import React from "react";
-import { useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import api from "../lib/api";
+import {
+  setFinalReport,
+  setInterviewId,
+  setShowFinalReport,
+  updateInterviewMemory,
+  uploadJobRole,
+} from "../features/resume/interviewSlice";
 import {
   IconStar,
   IconHome,
@@ -53,7 +61,50 @@ function RecBadge({ rec }) {
 // ── Main Component ────────────────────────────────────────────────────────────
 function Report() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const [searchParams] = useSearchParams();
+  const reportId = searchParams.get("id");
   const { finalReport, interviewMemory } = useSelector((s) => s.interview);
+
+  useEffect(() => {
+    if (finalReport || !reportId) return;
+    let active = true;
+    api
+      .get(`/api/interview/${reportId}`)
+      .then((res) => {
+        if (!active) return;
+        const full = res.data.interview;
+        if (!full?.final_report) return;
+        const mem = full.memory ?? {};
+        dispatch(setInterviewId(full.id));
+        dispatch(uploadJobRole(full.job_role));
+        dispatch(
+          updateInterviewMemory({
+            previousQuestions: mem.previousQuestions ?? [],
+            strengths: mem.strengths ?? [],
+            weaknesses: mem.weaknesses ?? [],
+            questionCount: mem.questionCount ?? full.rounds?.length ?? 0,
+            totalTechnicalScore: mem.totalTechnicalScore ?? 0,
+            totalCommunicationScore: mem.totalCommunicationScore ?? 0,
+            averageTechnicalScore: Number(
+              mem.averageTechnicalScore ?? full.average_technical_score ?? 0
+            ),
+            averageCommunicationScore: Number(
+              mem.averageCommunicationScore ?? full.average_communication_score ?? 0
+            ),
+            interviewCompleted: true,
+          })
+        );
+        dispatch(setFinalReport(full.final_report));
+        dispatch(setShowFinalReport(true));
+      })
+      .catch((err) => {
+        console.error("Failed to fetch report:", err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dispatch, finalReport, reportId]);
 
   if (!finalReport) {
     return (
@@ -84,8 +135,8 @@ function Report() {
     );
   }
 
-  const techAvg = interviewMemory.averageTechnicalScore;
-  const commAvg = interviewMemory.averageCommunicationScore;
+  const techAvg = Number(interviewMemory.averageTechnicalScore ?? 0);
+  const commAvg = Number(interviewMemory.averageCommunicationScore ?? 0);
   const overall = ((techAvg + commAvg) / 2).toFixed(1);
 
   return (

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from "react";
-import axios from "axios";
+import api from "../lib/api";
 import { useSelector, useDispatch } from "react-redux";
 import {
   setQuestion,
+  setInterviewId,
   setTranscript,
   setListening,
   setProcessing,
@@ -67,6 +68,7 @@ function Interview() {
   const dispatch = useDispatch();
 
   const {
+    interviewId,
     resumeData,
     jobRole,
     currentQuestion,
@@ -96,11 +98,15 @@ function Interview() {
   }, [interviewMemory]);
 
   const currentQuestionRef = useRef(currentQuestion);
+  const interviewIdRef = useRef(interviewId);
   const jobRoleRef = useRef(jobRole);
   const resumeDataRef = useRef(resumeData);
   useEffect(() => {
     currentQuestionRef.current = currentQuestion;
   }, [currentQuestion]);
+  useEffect(() => {
+    interviewIdRef.current = interviewId;
+  }, [interviewId]);
   useEffect(() => {
     jobRoleRef.current = jobRole;
   }, [jobRole]);
@@ -184,15 +190,13 @@ function Interview() {
   };
 
   // ── Generate final report ────────────────────────────────────────────────────
-  const generateFinalReport = async () => {
+  const generateFinalReport = async (latestMemory = memoryRef.current) => {
     try {
-      const res = await axios.post(
-        "http://localhost:5000/api/interview/final-report",
-        {
-          memory: memoryRef.current,
-          jobRole: jobRoleRef.current,
-        }
-      );
+      const res = await api.post("/api/interview/final-report", {
+        interviewId: interviewIdRef.current,
+        memory: latestMemory,
+        jobRole: jobRoleRef.current,
+      });
       dispatch(setFinalReport(res.data.report));
       dispatch(setShowFinalReport(true));
       navigate("/report");
@@ -212,7 +216,10 @@ function Interview() {
       dispatch(setProcessing(true));
       processingRef.current = true;
 
-      const res = await axios.post("http://localhost:5000/api/interview/round", {
+      const nextRoundNumber = memoryRef.current.questionCount + 1;
+      const res = await api.post("/api/interview/round", {
+        interviewId: interviewIdRef.current,
+        roundNumber: nextRoundNumber,
         question: currentQuestionRef.current,
         answer: ans,
         jobRole: jobRoleRef.current,
@@ -229,7 +236,7 @@ function Interview() {
         })
       );
 
-      const qc = memoryRef.current.questionCount + 1;
+      const qc = nextRoundNumber;
       const tt = memoryRef.current.totalTechnicalScore + data.technicalScore;
       const tc = memoryRef.current.totalCommunicationScore + data.communicationScore;
       const avt = tt / qc;
@@ -239,26 +246,27 @@ function Interview() {
         averageTechnicalScore: avt,
       });
 
-      dispatch(
-        updateInterviewMemory({
-          previousQuestions: [
-            ...memoryRef.current.previousQuestions,
-            currentQuestionRef.current,
-          ],
-          strengths: [...new Set([...memoryRef.current.strengths, ...data.strengths])],
-          weaknesses: [...new Set([...memoryRef.current.weaknesses, ...data.weaknesses])],
-          questionCount: qc,
-          totalTechnicalScore: tt,
-          totalCommunicationScore: tc,
-          averageTechnicalScore: avt,
-          averageCommunicationScore: avc,
-          interviewCompleted: done,
-        })
-      );
+      const nextMemory = {
+        previousQuestions: [
+          ...memoryRef.current.previousQuestions,
+          currentQuestionRef.current,
+        ],
+        strengths: [...new Set([...memoryRef.current.strengths, ...data.strengths])],
+        weaknesses: [...new Set([...memoryRef.current.weaknesses, ...data.weaknesses])],
+        questionCount: qc,
+        totalTechnicalScore: tt,
+        totalCommunicationScore: tc,
+        averageTechnicalScore: avt,
+        averageCommunicationScore: avc,
+        interviewCompleted: done,
+      };
+
+      memoryRef.current = nextMemory;
+      dispatch(updateInterviewMemory(nextMemory));
 
       if (done) {
         listeningRef.current = false;
-        await generateFinalReport();
+        await generateFinalReport(nextMemory);
       } else {
         dispatch(setQuestion(data.nextQuestion));
       }
@@ -288,10 +296,14 @@ function Interview() {
   // ── Generate first question ──────────────────────────────────────────────────
   const generateQuestions = async () => {
     try {
-      const res = await axios.post("http://localhost:5000/api/interview/start", {
+      const res = await api.post("/api/interview/start", {
         jobRole: jobRoleRef.current,
         resumeSummary: JSON.stringify(resumeDataRef.current),
       });
+      if (res.data.interviewId) {
+        interviewIdRef.current = res.data.interviewId;
+        dispatch(setInterviewId(res.data.interviewId));
+      }
       dispatch(setQuestion(res.data.question));
     } catch (err) {
       console.error("Failed to generate question", err);
