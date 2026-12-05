@@ -2,7 +2,11 @@ import axios from "axios";
 import { supabase } from "./supabase";
 
 const api = axios.create({
-  baseURL: "http://localhost:5000",
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.PROD
+      ? "https://mirror-interview.onrender.com"
+      : "http://localhost:5000"),
 });
 
 api.interceptors.request.use(async (config) => {
